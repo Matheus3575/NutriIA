@@ -1,12 +1,14 @@
+from typing import Any
+
+from app.agents.orchestrator import OrchestratorAgent, build_default_orchestrator
+from app.agents.specialists import build_specialist_registry
+from app.config.settings import get_settings
 from app.models.nutrition import (
     AnalysisContext,
     AnalysisResult,
-    AnalysisStatus,
     Product,
 )
 from app.models.user import UserProfile
-
-from app.config.settings import get_settings
 
 from .analysis_provider import (
     AnalysisProvider,
@@ -14,6 +16,7 @@ from .analysis_provider import (
     MockAnalysisProvider,
     parse_provider_result,
 )
+from .deterministic_guardrails import apply_deterministic_guardrails
 
 
 def build_analysis_provider(provider_name: str | None = None) -> AnalysisProvider:
@@ -26,10 +29,27 @@ def build_analysis_provider(provider_name: str | None = None) -> AnalysisProvide
 
 
 class NutritionService:
-    """Prepara os dados e delega a análise final a um provedor de IA."""
+    """Prepara o contexto nutricional e delega a análise ao OrchestratorAgent ou provedor."""
 
-    def __init__(self, provider: AnalysisProvider | None = None):
-        self.provider = provider or build_analysis_provider()
+    def __init__(
+        self,
+        provider: AnalysisProvider | None = None,
+        orchestrator: OrchestratorAgent | None = None,
+    ) -> None:
+        self.provider = provider
+        if orchestrator is not None:
+            self.orchestrator: OrchestratorAgent | None = orchestrator
+            self.provider_name = orchestrator.provider_name
+        elif provider is not None:
+            self.orchestrator = None
+            self.provider_name = getattr(provider, "name", "custom")
+        else:
+            provider_name = get_settings().nutrition_provider.strip().lower()
+            registry = build_specialist_registry() if provider_name == "gemini" else None
+            self.orchestrator = build_default_orchestrator(
+                provider_name=provider_name, registry=registry
+            )
+            self.provider_name = self.orchestrator.provider_name
 
     def prepare(self, product: Product, profile: UserProfile) -> AnalysisContext:
         ingredient_text = product.ingredient_text()
@@ -48,32 +68,35 @@ class NutritionService:
                 "allergies": profile.allergies,
                 "restrictions": profile.restrictions,
                 "preferences": profile.preferences,
+                "health_conditions": profile.health_conditions,
             },
             blocking_reasons=blocking_reasons,
         )
 
+    def get_agent_topology(self) -> dict[str, Any]:
+        """Retorna a topologia da árvore de agentes para composição da chave de cache."""
+        if self.orchestrator is not None:
+            return self.orchestrator.get_tree_topology()
+        return {"provider": self.provider_name}
+
     def analyze(self, product: Product, profile: UserProfile) -> AnalysisResult:
         context = self.prepare(product, profile)
-
-        if context.blocking_reasons:
-            return AnalysisResult(
-                status=AnalysisStatus.INSUFFICIENT_INFORMATION,
-                product_name=product.name or product.ean,
-                summary="Informações insuficientes.",
-                reasons=context.blocking_reasons,
-                provider="service_guardrail",
-            )
-
-        provider_name = getattr(self.provider, "name", self.provider.__class__.__name__)
-        response = self.provider(context)
-        return parse_provider_result(response, provider_name, context)
+        if self.orchestrator is not None:
+            result = self.orchestrator.analyze(context)
+        else:
+            assert self.provider is not None
+            raw_response = self.provider(context)
+            result = parse_provider_result(raw_response, self.provider_name, context)
+        return apply_deterministic_guardrails(result, context)
 
 
 def analyze_product(
     product: Product,
     profile: UserProfile,
     provider: AnalysisProvider | None = None,
+    orchestrator: OrchestratorAgent | None = None,
 ) -> AnalysisResult:
     """Ponto de entrada prático para um adaptador de API ou serviço da aplicação."""
-
-    return NutritionService(provider=provider).analyze(product, profile)
+    return NutritionService(provider=provider, orchestrator=orchestrator).analyze(
+        product, profile
+    )

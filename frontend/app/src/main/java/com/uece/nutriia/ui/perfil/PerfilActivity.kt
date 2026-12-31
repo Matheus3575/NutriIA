@@ -1,11 +1,13 @@
 package com.uece.nutriia.ui.perfil
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.uece.nutriia.R
 import com.uece.nutriia.data.model.Objetivo
 import com.uece.nutriia.data.model.PerfilResponse
@@ -13,6 +15,7 @@ import com.uece.nutriia.data.remote.ApiResult
 import com.uece.nutriia.data.repository.AuthRepository
 import com.uece.nutriia.data.repository.PerfilRepository
 import com.uece.nutriia.databinding.ActivityPerfilBinding
+import com.uece.nutriia.databinding.BottomSheetComoFuncionaBinding
 import com.uece.nutriia.databinding.ItemPerfilOpcaoBinding
 import com.uece.nutriia.ui.cadastro.OnboardingActivity
 import com.uece.nutriia.ui.common.BottomNavigationBinder
@@ -22,6 +25,7 @@ import com.uece.nutriia.ui.common.exigirSessao
 import com.uece.nutriia.ui.common.irParaLogin
 import com.uece.nutriia.ui.common.mostrarErro
 import com.uece.nutriia.ui.restricoes.RestricoesActivity
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 class PerfilActivity : AppCompatActivity() {
@@ -39,7 +43,7 @@ class PerfilActivity : AppCompatActivity() {
         ScreenInsets.apply(binding.root, binding.bottomNav.root)
         BottomNavigationBinder.bind(this, binding.bottomNav, BottomTab.PERFIL)
 
-        configurarOpcao(binding.opcaoDadosPessoais, R.drawable.ic_info, R.string.personal_data, getString(R.string.personal_data_desc)) {
+        configurarOpcao(binding.opcaoDadosPessoais, R.drawable.ic_user_outline, R.string.personal_data, getString(R.string.personal_data_desc)) {
             OnboardingActivity.abrirEdicao(this)
         }
         configurarOpcao(binding.opcaoIngredientes, R.drawable.ic_block, R.string.avoided_ingredients, "") {
@@ -47,12 +51,8 @@ class PerfilActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             })
         }
-        configurarOpcao(binding.opcaoComoFunciona, R.drawable.ic_block, R.string.how_analysis_works, getString(R.string.how_analysis_works_desc)) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.how_analysis_works)
-                .setMessage(R.string.how_analysis_works_text)
-                .setPositiveButton(R.string.ok, null)
-                .show()
+        configurarOpcao(binding.opcaoComoFunciona, R.drawable.ic_shield_ai, R.string.how_analysis_works, getString(R.string.how_analysis_works_desc)) {
+            mostrarComoFunciona()
         }
 
         binding.btnEditar.setOnClickListener { OnboardingActivity.abrirEdicao(this) }
@@ -60,6 +60,20 @@ class PerfilActivity : AppCompatActivity() {
             AuthRepository().sair()
             irParaLogin()
         }
+    }
+
+    private fun mostrarComoFunciona() {
+        val dialog = BottomSheetDialog(this)
+        val sheetBinding = BottomSheetComoFuncionaBinding.inflate(layoutInflater)
+        dialog.setContentView(sheetBinding.root)
+
+        dialog.setOnShowListener {
+            val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            bottomSheet?.setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        sheetBinding.btnEntendi.setOnClickListener { dialog.dismiss() }
+        dialog.show()
     }
 
     override fun onResume() {
@@ -79,12 +93,27 @@ class PerfilActivity : AppCompatActivity() {
         val objetivo = getString(
             if (perfil.objective == Objetivo.GANHO_DE_MASSA) R.string.goal_muscle_gain else R.string.goal_weight_loss
         )
-        // Alergias + ingredientes evitados, que geram conflitos na análise.
-        val restricoes = perfil.alergias.size + perfil.ingredientesEvitados.size
-        binding.txtResumo.text = resources.getQuantityString(R.plurals.profile_summary, restricoes, objetivo, restricoes)
-        val evitados = perfil.ingredientesEvitados.size
+        val localePtBr = Locale.forLanguageTag("pt-BR")
+        val vindosDePreferencias = perfil.preferencias.mapNotNull { pref ->
+            when (pref.trim().lowercase(localePtBr)) {
+                "sem açúcar" -> "Açúcar"
+                "sem lactose" -> "Lactose"
+                else -> null
+            }
+        }
+        val unicos = (
+                perfil.alergias +
+                        vindosDePreferencias +
+                        perfil.condicoes.orEmpty() +
+                        perfil.ingredientesEvitados
+                )
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase(localePtBr) }
+        val total = unicos.size
+        binding.txtResumo.text = resources.getQuantityString(R.plurals.profile_summary, total, objetivo, total)
         binding.opcaoIngredientes.descricao.text =
-            resources.getQuantityString(R.plurals.avoided_count, evitados, evitados)
+            resources.getQuantityString(R.plurals.avoided_count, total, total)
     }
 
     private fun configurarOpcao(

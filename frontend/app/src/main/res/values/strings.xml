@@ -15,7 +15,7 @@
     <string name="nav_home">Início</string>
     <string name="nav_history">Histórico</string>
     <string name="nav_scan">Escanear</string>
-    <string name="nav_restrictions">Restrições</string>
+    <string name="nav_for_you">Para você</string>
     <string name="nav_profile">Perfil</string>
     <string name="your_analyses">SUAS ANÁLISES</string>
     <string name="history_title">Histórico</string>
@@ -70,7 +70,7 @@
     <string name="status_not_found">Produto não encontrado</string>
     <string name="enter">Entrar</string>
     <string name="entering">Entrando…</string>
-    <string name="no_analyses_yet">Você ainda não analisou nenhum produto.</string>
+    <string name="no_analyses_yet">Nenhuma análise ainda.</string>
     <string name="no_results_filter">Nenhum produto encontrado com esse filtro.</string>
     <string name="history_load_error">Não foi possível carregar o histórico.\nToque para tentar novamente.</string>
     <string name="type_ean_title">Digitar código de barras</string>
@@ -118,7 +118,7 @@
     <string name="goal_muscle_gain_desc">Considera carboidratos e proteínas disponíveis</string>
     <string name="continue_label">Continuar</string>
     <string name="step1_footer">Você escolhe quais informações deseja compartilhar.</string>
-    <string name="step2_eyebrow">2 · ALERGIAS E PREFERÊNCIAS</string>
+    <string name="step2_eyebrow">2 · SAÚDE E PREFERÊNCIAS</string>
     <string name="step2_title">O que você prefere evitar?</string>
     <string name="step2_subtitle">Essas escolhas personalizam a análise. Você pode editar tudo depois.</string>
     <string name="declared_allergies">Alergias declaradas</string>
@@ -133,12 +133,15 @@
     <string name="add">Adicionar</string>
     <string name="profile_saved">Perfil atualizado.</string>
     <string name="edit_personal_data">Dados pessoais</string>
+    <string name="health_conditions">Condições de saúde</string>
+    <string name="health_other_title">Adicionar outra condição</string>
+    <string name="health_other_hint">Ex.: gastrite</string>
 
     <!-- Restrições -->
     <string name="restrictions_eyebrow">MINHAS RESTRIÇÕES</string>
-    <string name="restrictions_title">Ingredientes que evito</string>
+    <string name="restrictions_title">Restrições e saúde</string>
     <string name="restrictions_subtitle">Essas escolhas personalizam suas análises.</string>
-    <string name="search_ingredient">Pesquisar ingrediente</string>
+    <string name="search_ingredient">Pesquisar ou adicionar restrição...</string>
     <string name="selected">Selecionados</string>
     <string name="suggestions">Sugestões</string>
     <plurals name="items_count">
@@ -155,14 +158,14 @@
     <string name="my_profile">Meu perfil</string>
     <string name="personal_data">Dados pessoais</string>
     <string name="personal_data_desc">Nome, faixa etária e objetivos</string>
-    <string name="avoided_ingredients">Ingredientes que evito</string>
+    <string name="avoided_ingredients">Restrições e saúde</string>
     <plurals name="avoided_count">
         <item quantity="one">%1$d item cadastrado</item>
         <item quantity="other">%1$d itens cadastrados</item>
     </plurals>
     <string name="how_analysis_works">Como a análise funciona</string>
     <string name="how_analysis_works_desc">Dados usados e transparência da IA</string>
-    <string name="how_analysis_works_text">Ao escanear um produto, o NutriIA consulta o código de barras no Open Food Facts e envia a lista de ingredientes e a tabela nutricional, junto com seu objetivo, alergias e restrições, para a análise por IA.\n\nA IA procura ingredientes que conflitem com o seu perfil, inclusive nomes alternativos, e só aceita conflitos que estejam escritos no rótulo.\n\nA análise é informativa e não substitui orientação profissional.</string>
+    <string name="how_analysis_works_text">Ao escanear um produto, o NutriIA consulta o código de barras no Open Food Facts e envia a lista de ingredientes e a tabela nutricional, junto com seu objetivo, alergias, restrições e condições de saúde, para a análise por IA.\n\nA IA procura ingredientes que conflitem com o seu perfil, inclusive nomes alternativos, e só aceita conflitos que estejam escritos no rótulo.\n\nA análise é informativa e não substitui orientação profissional.</string>
     <plurals name="profile_summary">
         <item quantity="one">%1$s · %2$d restrição</item>
         <item quantity="other">%1$s · %2$d restrições</item>
@@ -195,4 +198,40 @@
     <string name="not_found_summary">Não encontramos este código de barras na base de produtos. Confira o número ou tente outro produto.</string>
     <string name="result_disclaimer">A IA interpreta dados extraídos e não cria valores numéricos que não estejam na fonte.</string>
     <string name="product_fallback_name">Produto %1$s</string>
+    <string name="additional_nutrition_information">Informações nutricionais adicionais</string>
+    <string name="show_label_details">Ver detalhes do alerta</string>
+    <string name="hide_label_details">Ocultar detalhes do alerta</string>
+    <string name="show_analysis_details">Ver detalhes da análise</string>
+    <string name="hide_analysis_details">Ocultar detalhes da análise</string>
+    <string name="nutrition_table_reference">Informações nutricionais · %1$s</string>
+    <string name="analysis_pending">Resultado ainda não confirmado</string>
+    <string name="analysis_failed">Tentativa não concluída</string>
+    <string name="analysis_unlinked">Sem análise vinculada</string>
+
+    <string name="rate_analysis">Avaliar análise</string>
+    <string name="rate_title">Avalie a análise</string>
+    <string name="rate_scanner_question">Como foi o scanner?</string>
+    <string name="rate_tap_to_rate">Toque para avaliar</string>
+    <string name="rate_recommend_question">Você recomenda este produto?</string>
+    <string name="rate_send">Enviar avaliação</string>
+    <string name="rate_sending">Enviando…</string>
+    <string name="rate_not_now">Agora não</string>
+    <string name="rate_choose_stars">Escolha uma nota de 1 a 5 estrelas</string>
+    <string name="rate_thanks">Obrigado pela sua avaliação</string>
+    <string name="yes">Sim</string>
+    <string name="no">Não</string>
+    <string name="star_1">1 estrela</string>
+    <string name="star_2">2 estrelas</string>
+    <string name="star_3">3 estrelas</string>
+    <string name="star_4">4 estrelas</string>
+    <string name="star_5">5 estrelas</string>
+
+    <string name="reco_eyebrow">PARA VOCÊ</string>
+    <string name="reco_title">Recomendados</string>
+    <string name="reco_subtitle">Produtos que muitos usuários recomendam e que combinam com o seu perfil.</string>
+    <string name="reco_filter_all">Todos</string>
+    <string name="reco_empty">Ainda não há produtos recomendados nesta categoria para o seu perfil.</string>
+    <string name="reco_disclaimer">Baseado em avaliações de outros usuários. Sempre confira o rótulo.</string>
+    <string name="reco_percent">%1$d%%</string>
+    <string name="reco_metrics">%1$d%% recomendam · %2$d avaliações</string>
 </resources>

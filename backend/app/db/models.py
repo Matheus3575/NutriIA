@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, SmallInteger, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -45,6 +45,7 @@ class IngredientMatchType(StrEnum):
     ALLERGEN = "allergen"
     AVOIDED_INGREDIENT = "avoided_ingredient"
     PREFERENCE = "preference"
+    HEALTH_CONDITION = "health_condition"
     HIDDEN_TERM = "hidden_term"
     NONE = "none"
 
@@ -67,6 +68,7 @@ class UserProfileRecord(Base):
     declared_allergies: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
     avoided_ingredients: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
     food_preferences: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
+    health_conditions: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -106,6 +108,7 @@ class ProductRecord(Base):
     ean: Mapped[str | None] = mapped_column(String(32), unique=True)
     name: Mapped[str | None] = mapped_column(String(240))
     brand: Mapped[str | None] = mapped_column(String(160))
+    category: Mapped[str | None] = mapped_column(String(80))
     serving_information: Mapped[dict | None] = mapped_column(JSONB)
     nutrition_table: Mapped[dict | None] = mapped_column(JSONB)
     ingredients_raw: Mapped[str | None] = mapped_column(Text)
@@ -127,6 +130,10 @@ class ProductCaptureRecord(Base):
     )
     ean: Mapped[str | None] = mapped_column(String(32))
     image_reference: Mapped[str | None] = mapped_column(Text)
+    request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
+    analysis_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("analysis_results.id", ondelete="SET NULL"))
+    analysis_origin: Mapped[str | None] = mapped_column(String(16))
+    processing_status: Mapped[str | None] = mapped_column(String(16))
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     source_status: Mapped[SourceStatus] = mapped_column(
         Enum(SourceStatus, name="source_status", values_callable=_enum_values, native_enum=True)
@@ -176,7 +183,30 @@ class IngredientMatchRecord(Base):
     evidence_reference: Mapped[str | None] = mapped_column(Text)
 
 
+class ProductRatingRecord(Base):
+    __tablename__ = "product_ratings"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="product_ratings_user_id_product_id_key"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("user_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    product_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False
+    )
+    rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    recommends: Mapped[bool | None] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 Index("products_name_brand_idx", ProductRecord.name, ProductRecord.brand)
+Index("products_category_idx", ProductRecord.category)
+Index("product_ratings_product_id_idx", ProductRatingRecord.product_id)
 Index("product_captures_user_id_captured_at_idx", ProductCaptureRecord.user_id, ProductCaptureRecord.captured_at.desc())
 Index("analysis_results_user_id_created_at_idx", AnalysisResultRecord.user_id, AnalysisResultRecord.created_at.desc())
 Index("refresh_sessions_user_id_revoked_at_idx", RefreshSessionRecord.user_id, RefreshSessionRecord.revoked_at)

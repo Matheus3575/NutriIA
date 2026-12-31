@@ -2,9 +2,14 @@ package com.uece.nutriia.ui.cadastro
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -47,11 +52,8 @@ class OnboardingActivity : AppCompatActivity() {
         binding = ActivityOnboardingBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.spFaixaEtaria.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            FAIXAS_ETARIAS
-        )
+        configurarSpinnerFaixaEtaria()
+
         binding.opcaoEmagrecimento.setOnClickListener { selecionarObjetivo(Objetivo.PERDA_DE_PESO) }
         binding.opcaoGanhoMassa.setOnClickListener { selecionarObjetivo(Objetivo.GANHO_DE_MASSA) }
         binding.btnContinuar.setOnClickListener {
@@ -81,6 +83,44 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
+    private fun configurarSpinnerFaixaEtaria() {
+        val adapterFaixa = object : ArrayAdapter<String>(
+            this,
+            R.layout.item_spinner_selecionado,
+            FAIXAS_ETARIAS
+        ) {
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = convertView ?: layoutInflater.inflate(R.layout.item_dropdown_faixa, parent, false)
+                val tvTexto = view.findViewById<TextView>(R.id.tvItemFaixa)
+                val ivCheck = view.findViewById<ImageView>(R.id.ivCheckFaixa)
+                val selecionado = position == binding.spFaixaEtaria.selectedItemPosition
+
+                tvTexto.text = getItem(position)
+                if (selecionado) {
+                    view.setBackgroundResource(R.color.green_soft)
+                    tvTexto.setTextColor(getColor(R.color.green_dark))
+                    tvTexto.setTypeface(null, Typeface.BOLD)
+                    ivCheck.visibility = View.VISIBLE
+                } else {
+                    view.setBackgroundColor(Color.TRANSPARENT)
+                    tvTexto.setTextColor(getColor(R.color.text_primary))
+                    tvTexto.setTypeface(null, Typeface.NORMAL)
+                    ivCheck.visibility = View.GONE
+                }
+                return view
+            }
+        }
+
+        binding.spFaixaEtaria.apply {
+            adapter = adapterFaixa
+            setPopupBackgroundResource(R.drawable.bg_card)
+            post {
+                dropDownWidth = width
+                dropDownVerticalOffset = height + (6 * resources.displayMetrics.density).toInt()
+            }
+        }
+    }
+
     private fun carregarPerfil() {
         binding.etapa1.visibility = View.GONE
         binding.progressCarregando.visibility = View.VISIBLE
@@ -93,7 +133,7 @@ class OnboardingActivity : AppCompatActivity() {
                     val faixa = FAIXAS_ETARIAS.indexOf(perfil.faixaEtaria)
                     binding.spFaixaEtaria.setSelection(if (faixa >= 0) faixa else 0)
                     selecionarObjetivo(perfil.objective)
-                    montarChips(perfil.alergias, perfil.preferencias)
+                    montarChips(perfil.alergias, perfil.preferencias, perfil.condicoes.orEmpty())
                     binding.progressCarregando.visibility = View.GONE
                     mostrarEtapa(1)
                 }
@@ -105,15 +145,29 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
-    private fun montarChips(alergias: List<String>, preferencias: List<String>) {
+    private fun montarChips(
+        alergias: List<String>,
+        preferencias: List<String>,
+        condicoes: List<String> = emptyList()
+    ) {
         preencherGrupo(binding.grupoAlergias, OPCOES_ALERGIAS, alergias)
+        preencherGrupo(
+            binding.grupoCondicoes, OPCOES_CONDICOES, condicoes,
+            R.string.health_other_title, R.string.health_other_hint
+        )
         preencherGrupo(binding.grupoPreferencias, OPCOES_PREFERENCIAS, preferencias)
     }
 
     // Opções padrão do Figma + itens personalizados já salvos no perfil.
-    private fun preencherGrupo(grupo: ChipGroup, opcoes: List<String>, marcados: List<String>) {
+    private fun preencherGrupo(
+        grupo: ChipGroup,
+        opcoes: List<String>,
+        marcados: List<String>,
+        tituloOutros: Int = R.string.other_title,
+        exemploOutros: Int = R.string.other_hint
+    ) {
         grupo.removeAllViews()
-        grupo.adicionarChipOutros(this)
+        grupo.adicionarChipOutros(this, tituloOutros, exemploOutros)
         val extras = marcados.filter { item -> opcoes.none { it.equals(item, ignoreCase = true) } }
         (opcoes + extras).forEach { opcao ->
             grupo.adicionarChip(opcao, marcado = marcados.any { it.equals(opcao, ignoreCase = true) })
@@ -150,21 +204,64 @@ class OnboardingActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val alergias = binding.grupoAlergias.textosMarcados()
             val preferencias = binding.grupoPreferencias.textosMarcados()
+            val condicoes = binding.grupoCondicoes.textosMarcados()
 
             val resultado = if (modoEdicao) {
-                // Mantém e-mail e ingredientes evitados, editados em outras telas.
                 val base = perfilOriginal?.paraRequest() ?: return@launch
+                val alergiasAnteriores = perfilOriginal?.alergias.orEmpty()
+                val prefsAnteriores = perfilOriginal?.preferencias.orEmpty()
+
+                val tinhaSemAcucar = prefsAnteriores.any { it.equals("Sem açúcar", ignoreCase = true) }
+                val temSemAcucar = preferencias.any { it.equals("Sem açúcar", ignoreCase = true) }
+                val tinhaSemLactose = prefsAnteriores.any { it.equals("Sem lactose", ignoreCase = true) }
+                val temSemLactose = preferencias.any { it.equals("Sem lactose", ignoreCase = true) }
+
+                val removidos = buildList<String> {
+                    alergiasAnteriores.forEach { antiga ->
+                        if (alergias.none { it.equals(antiga, ignoreCase = true) }) add(antiga)
+                    }
+                    if (tinhaSemAcucar && !temSemAcucar) add("Açúcar")
+                    if (tinhaSemLactose && !temSemLactose) add("Lactose")
+                }
+
+                val evitadosSincronizados = buildList<String> {
+                    base.ingredientesEvitados.forEach { item ->
+                        if (removidos.none { it.equals(item, ignoreCase = true) } &&
+                            none { it.equals(item, ignoreCase = true) }
+                        ) {
+                            add(item)
+                        }
+                    }
+                    alergias.forEach { alergia ->
+                        if (none { it.equals(alergia, ignoreCase = true) }) add(alergia)
+                    }
+                    if (temSemAcucar && none { it.equals("Açúcar", ignoreCase = true) }) add("Açúcar")
+                    if (temSemLactose && none { it.equals("Lactose", ignoreCase = true) }) add("Lactose")
+                }
+
                 perfilRepository.atualizar(
                     base.copy(
                         nome = binding.etNome.text.toString().trim(),
                         faixaEtaria = faixaSelecionada(),
                         objective = objetivo,
                         alergias = alergias,
+                        ingredientesEvitados = evitadosSincronizados,
                         preferencias = preferencias,
+                        condicoes = condicoes,
                         onboardingConcluido = true
                     )
                 )
             } else {
+                val evitadosIniciais = buildList<String> {
+                    addAll(alergias)
+                    if (preferencias.any { it.equals("Sem açúcar", ignoreCase = true) } &&
+                        none { it.equals("Açúcar", ignoreCase = true) }
+                    ) add("Açúcar")
+                    if (preferencias.any { it.equals("Sem lactose", ignoreCase = true) } &&
+                        none { it.equals("Lactose", ignoreCase = true) }
+                    ) add("Lactose")
+                }
+
                 authRepository.cadastrar(
                     PerfilRequest(
                         nome = intent.getStringExtra(EXTRA_NOME).orEmpty(),
@@ -172,7 +269,9 @@ class OnboardingActivity : AppCompatActivity() {
                         faixaEtaria = faixaSelecionada(),
                         objective = objetivo,
                         alergias = alergias,
+                        ingredientesEvitados = evitadosIniciais,
                         preferencias = preferencias,
+                        condicoes = condicoes,
                         onboardingConcluido = true,
                         password = intent.getStringExtra(EXTRA_SENHA).orEmpty()
                     )
@@ -216,6 +315,7 @@ class OnboardingActivity : AppCompatActivity() {
             "35 a 44 anos", "45 a 59 anos", "60 anos ou mais"
         )
         private val OPCOES_ALERGIAS = listOf("Leite", "Glúten", "Amendoim", "Soja", "Crustáceos", "Ovos")
+        private val OPCOES_CONDICOES = listOf("Diabetes", "Hipertensão", "Colesterol alto", "Doença renal", "Doença celíaca")
         private val OPCOES_PREFERENCIAS = listOf("Sem açúcar", "Sem lactose", "Baixo sódio", "Vegetariano / Vegano")
 
         fun abrirCadastro(context: Context, nome: String, email: String, senha: String) {

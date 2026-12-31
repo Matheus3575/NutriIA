@@ -78,4 +78,19 @@
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textSize">15sp</item>
     </style>
+
+    <style name="ThemeOverlay.NutriIA.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/BottomSheetTransparente</item>
+    </style>
+
+    <style name="BottomSheetTransparente" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.NutriIA.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/green_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/Theme.NutriIA</item>
+    </style>
+
 </resources>

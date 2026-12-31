@@ -1,6 +1,7 @@
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -18,8 +19,11 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.6-flash"
     nutrition_provider: str = "mock"
+    multiagent_timeout_seconds: float = Field(default=30.0, gt=0, le=120, allow_inf_nan=False)
+    multiagent_max_retries: int = Field(default=2, ge=0, le=10)
+    analysis_flow_version: str = "multiagent-v1"
     database_url: str | None = None
-    analysis_prompt_version: str = "v0008"
+    analysis_prompt_version: str = "v0022"
     jwt_secret_key: str | None = None
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 30
